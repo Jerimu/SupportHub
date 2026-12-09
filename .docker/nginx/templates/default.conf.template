@@ -1,0 +1,43 @@
+server {
+    listen  80  default_server;
+    server_name ${SERVER_NAME};
+
+    return  301 https://$host$request_uri;
+}
+
+server {
+    http2 on;
+    listen  443 ssl default_server;
+    server_name ${SERVER_NAME};
+
+    # Self signed certificates
+    # Don't use them in a production server!
+    ssl_certificate     /etc/nginx/certs/server.pem;
+    ssl_certificate_key /etc/nginx/certs/server.key;
+
+    client_max_body_size 100M;
+
+    # Reverb: every host talks to it on its own address, including the own domains of agencies.
+    location /app/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 300s;
+        proxy_pass http://${APP_SERVICE}:8080;
+    }
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_read_timeout 300s;
+        proxy_pass http://${APP_SERVICE};
+    }
+}
